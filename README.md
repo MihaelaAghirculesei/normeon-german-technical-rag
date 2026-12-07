@@ -14,6 +14,9 @@ a cited answer with its PDF page, a version conflict, a declined question
 and tenant isolation (captions, no audio; the file is
 [`docs/video/normeon-demo.mp4`](docs/video/normeon-demo.mp4)).
 
+**Case study:** [aghirculesei.de/case-study/normeon](https://aghirculesei.de/case-study/normeon/) —
+the problem, the design decisions and the results, on my portfolio.
+
 ## Live demo
 
 <https://normeon.onrender.com> — click **Als Gast ansehen** on the sign-in
