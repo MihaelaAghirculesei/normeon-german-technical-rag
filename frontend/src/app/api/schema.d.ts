@@ -222,7 +222,10 @@ export interface components {
         Body_upload_document_api_v1_documents_post: {
             /** Doc Type */
             doc_type: string;
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /** Version Label */
             version_label?: string | null;
