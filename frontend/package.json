@@ -38,9 +38,7 @@
     "openapi-typescript": {
       "typescript": "$typescript"
     },
-    "@angular/build": {
-      "vite": "8.3.5"
-    },
-    "minimatch": "^11.0.1"
+    "minimatch": "^11.0.1",
+    "vite": "^8.3.8"
   }
 }
