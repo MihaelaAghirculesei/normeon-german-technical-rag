@@ -1,6 +1,6 @@
 from app.domain.chunking import Chunk
 from app.domain.parsing import ParsedDocument
-from app.services.ingestion import extraction_check
+from app.services.ingestion import extraction_check, extraction_incomplete
 
 
 def _chunk(content: str) -> Chunk:
@@ -34,3 +34,13 @@ def test_a_document_without_a_text_layer_is_not_checked() -> None:
     parsed = ParsedDocument(blocks=[])  # DOCX: no reference text
 
     assert extraction_check(parsed, {"structural": [_chunk("§ 36")]}) is None
+
+
+def test_incomplete_means_more_differing_numbers_than_the_share_allows() -> None:
+    parsed = ParsedDocument(blocks=[], reference_text="\n".join(str(n) for n in range(1000)))
+    check = extraction_check(parsed, {"structural": [_chunk(" ".join(map(str, range(998))))]})
+    assert check is not None  # 2 of 1000 numbers missing
+
+    assert extraction_incomplete(check, 0.0) is True
+    assert extraction_incomplete(check, 0.001) is True
+    assert extraction_incomplete(check, 0.002) is False

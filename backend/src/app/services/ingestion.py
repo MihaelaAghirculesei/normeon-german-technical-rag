@@ -274,6 +274,15 @@ def extraction_check(
     }
 
 
+def extraction_incomplete(check: dict[str, Any], warning_share: float) -> bool:
+    """True when a strategy's chunks lose or make up more numbers than
+    `warning_share` of the text layer's numbers."""
+    allowed = warning_share * check["reference_numbers"]
+    return any(
+        s["missing_count"] + s["added_count"] > allowed for s in check["strategies"].values()
+    )
+
+
 def _most_differing(check: dict[str, Any] | None) -> int | None:
     if check is None:
         return None

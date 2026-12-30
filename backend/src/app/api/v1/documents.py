@@ -24,6 +24,7 @@ from app.db.session import tenant_session
 from app.services.ingestion import (
     SUPPORTED_SUFFIXES,
     document_file_key,
+    extraction_incomplete,
     get_or_create_document,
     process_document,
     store_document_file,
@@ -181,12 +182,11 @@ class ExtractionCheck(BaseModel):
             name: StrategyExtractionCheck(**result)
             for name, result in stored["strategies"].items()
         }
-        allowed = settings.extraction_warning_share * stored["reference_numbers"]
         return cls(
             reference_numbers=stored["reference_numbers"],
             unchecked_pages=stored["unchecked_pages"],
             strategies=strategies,
-            incomplete=any(s.missing_count + s.added_count > allowed for s in strategies.values()),
+            incomplete=extraction_incomplete(stored, settings.extraction_warning_share),
         )
 
 
