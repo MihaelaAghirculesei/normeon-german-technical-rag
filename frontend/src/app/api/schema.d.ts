@@ -403,6 +403,7 @@ export interface components {
             chunk_counts: {
                 [key: string]: number;
             };
+            extraction_check: components["schemas"]["ExtractionCheck"] | null;
         };
         /** DocumentUploadResponse */
         DocumentUploadResponse: {
@@ -462,6 +463,23 @@ export interface components {
              */
             event: "error";
             data: components["schemas"]["ErrorData"];
+        };
+        /**
+         * ExtractionCheck
+         * @description Numbers of the PDF text layer the chunks lost (missing) or made up
+         *     (added), per chunking strategy.
+         */
+        ExtractionCheck: {
+            /** Reference Numbers */
+            reference_numbers: number;
+            /** Unchecked Pages */
+            unchecked_pages: number[];
+            /** Strategies */
+            strategies: {
+                [key: string]: components["schemas"]["StrategyExtractionCheck"];
+            };
+            /** Incomplete */
+            incomplete: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -682,6 +700,17 @@ export interface components {
              */
             event: "stage";
             data: components["schemas"]["StageData"];
+        };
+        /** StrategyExtractionCheck */
+        StrategyExtractionCheck: {
+            /** Missing Count */
+            missing_count: number;
+            /** Added Count */
+            added_count: number;
+            /** Missing */
+            missing: string[];
+            /** Added */
+            added: string[];
         };
         /** StreamLatencyOut */
         StreamLatencyOut: {

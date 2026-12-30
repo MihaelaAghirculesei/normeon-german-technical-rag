@@ -188,6 +188,11 @@ class Settings(BaseSettings):
     ocr_language: str = "deu"
     ocr_dpi: int = 300
     ocr_min_chars: int = 50
+    # Extraction check: a PDF whose chunks lose or make up more than this
+    # share of the numbers in its text layer is flagged as incomplete in the
+    # document list. Zero because a correct extraction differs by nothing:
+    # with the line-join fix (#92), StVZO and FZV match on all 3,677 numbers.
+    extraction_warning_share: float = 0.0
 
     # Observability. Traces: `console` logs one readable line per
     # request; `otlp` sends them to a collector at `otel_endpoint`.

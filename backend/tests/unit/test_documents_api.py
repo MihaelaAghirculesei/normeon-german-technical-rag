@@ -297,6 +297,77 @@ def test_a_document_not_yet_parsed_has_no_chunk_counts(client_factory: Any) -> N
     assert body["chunk_counts"] == {}
 
 
+def _stored_check(missing: list[str], added: list[str]) -> dict[str, Any]:
+    result = {
+        "missing_count": len(missing),
+        "added_count": len(added),
+        "missing": missing,
+        "added": added,
+    }
+    return {
+        "reference_numbers": 3346,
+        "unchecked_pages": [7],
+        "strategies": {"structural": result},
+    }
+
+
+def test_a_document_whose_chunks_lost_numbers_is_flagged_incomplete(
+    client_factory: Any,
+) -> None:
+    document = _document("ready")
+    document.created_at = datetime(2026, 8, 26, 12, 0)
+    document.extraction_check = _stored_check(["0,57", "0,59"], ["0,590,57"])
+    client, _, _, _ = client_factory(document)
+
+    [body] = client.get("/api/v1/documents").json()
+
+    check = body["extraction_check"]
+    assert check["incomplete"] is True
+    assert check["reference_numbers"] == 3346
+    assert check["unchecked_pages"] == [7]
+    assert check["strategies"]["structural"] == {
+        "missing_count": 2,
+        "added_count": 1,
+        "missing": ["0,57", "0,59"],
+        "added": ["0,590,57"],
+    }
+
+
+def test_a_complete_extraction_is_not_flagged(client_factory: Any) -> None:
+    document = _document("ready")
+    document.created_at = datetime(2026, 8, 26, 12, 0)
+    document.extraction_check = _stored_check([], [])
+    client, _, _, _ = client_factory(document)
+
+    [body] = client.get("/api/v1/documents").json()
+
+    assert body["extraction_check"]["incomplete"] is False
+
+
+def test_the_warning_share_tolerates_a_few_differing_numbers(
+    client_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(documents.settings, "extraction_warning_share", 0.001)
+    document = _document("ready")
+    document.created_at = datetime(2026, 8, 26, 12, 0)
+    document.extraction_check = _stored_check(["0,57", "0,59"], ["0,590,57"])  # 3 of 3346
+    client, _, _, _ = client_factory(document)
+
+    [body] = client.get("/api/v1/documents").json()
+
+    assert body["extraction_check"]["incomplete"] is False
+
+
+def test_a_document_never_checked_has_no_extraction_check(client_factory: Any) -> None:
+    document = _document("ready")
+    document.created_at = datetime(2026, 8, 26, 12, 0)
+    client, _, _, _ = client_factory(document)
+
+    [body] = client.get("/api/v1/documents").json()
+
+    assert body["extraction_check"] is None
+
+
 def test_listing_documents_is_scoped_to_the_tenant(client_factory: Any) -> None:
     client, _, session, _ = client_factory(None)
 

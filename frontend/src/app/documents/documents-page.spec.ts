@@ -19,6 +19,7 @@ const LASTENHEFT: DocumentSummary = {
   error_code: null,
   created_at: '2026-09-15T10:00:00',
   chunk_counts: { structural: 6, fixed_500: 5 },
+  extraction_check: null,
 };
 
 describe('DocumentsPage', () => {
