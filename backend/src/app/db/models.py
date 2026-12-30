@@ -61,6 +61,9 @@ class Document(Base):
     status: Mapped[str] = mapped_column(server_default="pending")
     # Why ingestion failed (migration 0005); None unless status is "failed".
     error_code: Mapped[str | None]
+    # Numbers of the PDF text layer the chunks lost or made up, per chunking
+    # strategy (migration 0008). Null for DOCX and for PDFs ingested before.
+    extraction_check: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     created_at: Mapped[datetime] = mapped_column(server_default=text("now()"))
 
 
