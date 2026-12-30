@@ -367,6 +367,43 @@ What this does not cover:
 
 ## Parsing / chunking
 
+### Extraction errors are silent, so ingestion counts numbers
+
+A parser that drops or mangles text raises no error: the document is
+`ready`, and answers quietly miss what was lost. Ingestion therefore
+compares the numbers of the PDF text layer with the numbers in each
+strategy's chunks (`documents.extraction_check`, #93). A number of the
+text layer that no chunk contains is *missing*; a number in a chunk that
+the page does not have is *added*. The document list flags a document
+whose chunks differ by more than `EXTRACTION_WARNING_SHARE` of its
+numbers, and `scripts/check_extraction.py` runs the same check on files
+without a database.
+
+The first run found a real bug (#92): the parser joined the lines of a
+block without a space, in 67% of the line breaks of StVZO and 55% of
+FZV. `zumStraßenverkehr` and `desGesetzes` reached the chunks, and a
+column of values became `0,730,660,640,610,590,57`. The check reported
+26 missing and 47 added numbers for StVZO and 2 added for FZV; with the
+line breaks kept, both documents match on all their numbers, which is
+why the default threshold is zero.
+
+Limits:
+
+- **Only numbers are compared.** Two words joined into one are caught
+  only where a number is involved; text lost without a number in it is
+  not seen.
+- **Sets, not counts.** Overlapping windows and repeated headings repeat
+  numbers legitimately, so a number lost in one place but present in
+  another counts as present.
+- **Pages read by OCR are not checked**: they have no text layer to
+  compare with. They are listed as `unchecked_pages`.
+- **DOCX is not checked**: there is no text layer, and the parser reads
+  the paragraphs directly.
+- **Documents ingested before the check** show no result until they are
+  ingested again.
+
+### Other findings
+
 Seen while building the parser and chunkers; revisit if the eval shows they matter:
 
 - The numbered-heading heuristic false-positives on numeric data inside

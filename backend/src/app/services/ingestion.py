@@ -25,6 +25,7 @@ from app.core.observability import phase
 from app.db.models import Chunk, Document, Embedding
 from app.domain.chunking import ALL_STRATEGIES
 from app.domain.chunking import Chunk as DomainChunk
+from app.domain.extraction_check import check_numbers
 from app.domain.normalization import normalize_de
 from app.domain.parsing import ParsedDocument
 
@@ -183,10 +184,10 @@ async def process_document(
                 tmp_path.unlink(missing_ok=True)
         document.page_count = max((b.page for b in parsed.blocks), default=0)
 
-        for strategy in ALL_STRATEGIES:
-            await _insert_chunks(
-                session, document, strategy.name, strategy.chunk(parsed), parsed.ocr_pages
-            )
+        chunked = {strategy.name: strategy.chunk(parsed) for strategy in ALL_STRATEGIES}
+        for strategy_name, domain_chunks in chunked.items():
+            await _insert_chunks(session, document, strategy_name, domain_chunks, parsed.ocr_pages)
+        document.extraction_check = extraction_check(parsed, chunked)
 
         document.status = "embedding"
         error_code = "embedding_failed"
@@ -204,6 +205,7 @@ async def process_document(
             pages=document.page_count,
             ocr_pages=len(parsed.ocr_pages),
             embedded=len(pending),
+            numbers_differing=_most_differing(document.extraction_check),
         )
     except Exception:
         _log.exception(
@@ -250,6 +252,43 @@ async def ingest_document(
         return document, True
     await process_document(session, embedder, document, content)
     return document, False
+
+
+def extraction_check(
+    parsed: ParsedDocument, chunked: dict[str, list[DomainChunk]]
+) -> dict[str, Any] | None:
+    """Numbers of the text layer each strategy's chunks lost or made up.
+    None without a text layer to compare with (DOCX)."""
+    if parsed.reference_text is None:
+        return None
+    reference = parsed.reference_text
+    checks = {
+        name: check_numbers(reference, (c.content for c in chunks))
+        for name, chunks in chunked.items()
+    }
+    return {
+        "reference_numbers": max((c.reference_count for c in checks.values()), default=0),
+        # Scanned pages have no text layer: what OCR read there is not checked.
+        "unchecked_pages": sorted(parsed.ocr_pages),
+        "strategies": {name: check.to_json() for name, check in checks.items()},
+    }
+
+
+def extraction_incomplete(check: dict[str, Any], warning_share: float) -> bool:
+    """True when a strategy's chunks lose or make up more numbers than
+    `warning_share` of the text layer's numbers."""
+    allowed = warning_share * check["reference_numbers"]
+    return any(
+        s["missing_count"] + s["added_count"] > allowed for s in check["strategies"].values()
+    )
+
+
+def _most_differing(check: dict[str, Any] | None) -> int | None:
+    if check is None:
+        return None
+    return max(
+        (s["missing_count"] + s["added_count"] for s in check["strategies"].values()), default=0
+    )
 
 
 def region_rows(dc: DomainChunk) -> list[dict[str, Any]]:

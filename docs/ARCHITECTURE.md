@@ -33,6 +33,9 @@ document is identified by its content hash, chunks by theirs, so the same
 file is never processed twice, not even when it arrives again while the
 first copy is still being processed. Each chunk keeps the page and box of
 the blocks it came from, so the viewer can mark the passage in the PDF.
+After chunking, the numbers of the PDF text layer are compared with those
+of the chunks, and a document whose extraction lost or made up numbers is
+flagged in the document list (`docs/FAILURE-MODES.md`).
 
 ## Retrieval
 

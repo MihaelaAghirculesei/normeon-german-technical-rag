@@ -127,6 +127,29 @@ def test_keeps_non_repeated_text_on_single_page(tmp_path: Path) -> None:
     assert [b.text for b in parsed.blocks] == ["Only one page here."]
 
 
+def test_reference_text_keeps_every_line_of_a_block_on_its_own(tmp_path: Path) -> None:
+    path = _make_pdf(tmp_path, [[((50, 50), "0,73\n0,66\n0,64", 10, "helv")]])
+
+    parsed = parse_pdf(path)
+
+    assert parsed.reference_text == "0,73\n0,66\n0,64"
+
+
+def test_reference_text_leaves_out_the_repeated_header(tmp_path: Path) -> None:
+    pages = [
+        [
+            ((50, 20), "Seite 1 von 3", 8, "helv"),
+            ((50, 100 + i * 20), f"Wert {i}", 10, "helv"),
+        ]
+        for i in range(3)
+    ]
+    path = _make_pdf(tmp_path, pages)
+
+    parsed = parse_pdf(path)
+
+    assert parsed.reference_text == "Wert 0\nWert 1\nWert 2"
+
+
 def test_table_to_markdown_handles_none_and_multiline_cells() -> None:
     rows: list[list[str | None]] = [
         ["Untersuchungspunkt", "Kriterium", None],

@@ -1118,6 +1118,16 @@
             },
             "type": "object",
             "title": "Chunk Counts"
+          },
+          "extraction_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtractionCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -1132,7 +1142,8 @@
           "status",
           "error_code",
           "created_at",
-          "chunk_counts"
+          "chunk_counts",
+          "extraction_check"
         ],
         "title": "DocumentSummary"
       },
@@ -1278,6 +1289,41 @@
           "data"
         ],
         "title": "ErrorEvent"
+      },
+      "ExtractionCheck": {
+        "properties": {
+          "reference_numbers": {
+            "type": "integer",
+            "title": "Reference Numbers"
+          },
+          "unchecked_pages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Unchecked Pages"
+          },
+          "strategies": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/StrategyExtractionCheck"
+            },
+            "type": "object",
+            "title": "Strategies"
+          },
+          "incomplete": {
+            "type": "boolean",
+            "title": "Incomplete"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference_numbers",
+          "unchecked_pages",
+          "strategies",
+          "incomplete"
+        ],
+        "title": "ExtractionCheck",
+        "description": "Numbers of the PDF text layer the chunks lost (missing) or made up\n(added), per chunking strategy."
       },
       "HTTPValidationError": {
         "properties": {
@@ -1862,6 +1908,40 @@
           "data"
         ],
         "title": "StageEvent"
+      },
+      "StrategyExtractionCheck": {
+        "properties": {
+          "missing_count": {
+            "type": "integer",
+            "title": "Missing Count"
+          },
+          "added_count": {
+            "type": "integer",
+            "title": "Added Count"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Added"
+          }
+        },
+        "type": "object",
+        "required": [
+          "missing_count",
+          "added_count",
+          "missing",
+          "added"
+        ],
+        "title": "StrategyExtractionCheck"
       },
       "StreamLatencyOut": {
         "properties": {

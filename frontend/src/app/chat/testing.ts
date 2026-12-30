@@ -93,6 +93,7 @@ export function doc(filename: string, extra: Partial<DocumentSummary> = {}): Doc
     error_code: null,
     created_at: '2026-11-01T00:00:00Z',
     chunk_counts: {},
+    extraction_check: null,
     ...extra,
   };
 }

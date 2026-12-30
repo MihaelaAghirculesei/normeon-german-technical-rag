@@ -64,6 +64,25 @@
             @if (doc.status === 'failed') {
               <span class="failure muted">{{ failure(doc.error_code) }}</span>
             }
+            @if (extractionWarning(doc); as warning) {
+              <details class="extraction">
+                <summary>Extraktion unvollständig</summary>
+                <p>
+                  {{ warning.missing }} Zahlen aus dem PDF fehlen in den Chunks,
+                  {{ warning.added }} stehen nur in den Chunks ({{ warning.strategy }}).
+                </p>
+                @if (warning.missingExamples) {
+                  <p>
+                    Fehlt: <span class="mono">{{ warning.missingExamples }}</span>
+                  </p>
+                }
+                @if (warning.addedExamples) {
+                  <p>
+                    Nur in Chunks: <span class="mono">{{ warning.addedExamples }}</span>
+                  </p>
+                }
+              </details>
+            }
           </td>
           <td>{{ doc.created_at | date: 'dd.MM.yyyy HH:mm' }}</td>
         </tr>

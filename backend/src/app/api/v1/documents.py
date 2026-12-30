@@ -1,7 +1,7 @@
 import asyncio
 from datetime import date, datetime
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import quote
 from uuid import UUID
 
@@ -24,6 +24,7 @@ from app.db.session import tenant_session
 from app.services.ingestion import (
     SUPPORTED_SUFFIXES,
     document_file_key,
+    extraction_incomplete,
     get_or_create_document,
     process_document,
     store_document_file,
@@ -156,6 +157,39 @@ async def _process_in_background(
             await process_document(session, embedder, document, content)
 
 
+class StrategyExtractionCheck(BaseModel):
+    missing_count: int
+    added_count: int
+    # Up to 20 examples each, to find the spot in the PDF.
+    missing: list[str]
+    added: list[str]
+
+
+class ExtractionCheck(BaseModel):
+    """Numbers of the PDF text layer the chunks lost (missing) or made up
+    (added), per chunking strategy."""
+
+    reference_numbers: int
+    # Pages read by OCR: no text layer to compare with, so not checked.
+    unchecked_pages: list[int]
+    strategies: dict[str, StrategyExtractionCheck]
+    # More numbers differ than `extraction_warning_share` allows.
+    incomplete: bool
+
+    @classmethod
+    def from_stored(cls, stored: dict[str, Any]) -> "ExtractionCheck":
+        strategies = {
+            name: StrategyExtractionCheck(**result)
+            for name, result in stored["strategies"].items()
+        }
+        return cls(
+            reference_numbers=stored["reference_numbers"],
+            unchecked_pages=stored["unchecked_pages"],
+            strategies=strategies,
+            incomplete=extraction_incomplete(stored, settings.extraction_warning_share),
+        )
+
+
 class DocumentSummary(BaseModel):
     document_id: UUID
     filename: str
@@ -170,6 +204,9 @@ class DocumentSummary(BaseModel):
     # Chunks per chunking strategy, e.g. {"fixed_500": 233, "structural": 114};
     # empty until the document has been parsed.
     chunk_counts: dict[str, int]
+    # Null for DOCX, for a PDF not parsed yet and for one ingested before
+    # the check existed.
+    extraction_check: ExtractionCheck | None
 
 
 @router.get("", response_model=list[DocumentSummary])
@@ -201,6 +238,9 @@ async def list_documents(auth: AuthDep, session: TenantSession) -> list[Document
             error_code=d.error_code,
             created_at=d.created_at,
             chunk_counts=chunk_counts.get(d.id, {}),
+            extraction_check=(
+                ExtractionCheck.from_stored(d.extraction_check) if d.extraction_check else None
+            ),
         )
         for d in documents
     ]

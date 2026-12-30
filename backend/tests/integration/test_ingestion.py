@@ -152,6 +152,16 @@ async def _ingest_once_and_check_strategies(database_url: str, tmp_path: Path) -
             assert chunk_regions
             assert all(r["page"] >= 1 and len(r["bbox"]) == 4 for r in chunk_regions)
 
+        # The section numbers of the test PDF reach every strategy's chunks.
+        check = await session.scalar(select(Document.extraction_check))
+        assert check is not None
+        assert check["reference_numbers"] == 3
+        assert check["unchecked_pages"] == []
+        assert set(check["strategies"]) == {"fixed_500", "structural"}
+        for result in check["strategies"].values():
+            assert result["missing_count"] == 0
+            assert result["added_count"] == 0
+
     await engine.dispose()
 
 

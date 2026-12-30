@@ -156,6 +156,8 @@ Measured where it could be, in [`docs/FAILURE-MODES.md`](docs/FAILURE-MODES.md):
 - A table that continues on the next page becomes two tables, the second
   without its header.
 - Scanned pages are only as good as their OCR, and are labelled as OCR.
+- The extraction check compares numbers only: text lost without a number
+  in it goes unnoticed, and OCR pages are not checked.
 - The index parameters are tuned for a corpus of about 1,200 chunks;
   tens of thousands would need them measured again.
 

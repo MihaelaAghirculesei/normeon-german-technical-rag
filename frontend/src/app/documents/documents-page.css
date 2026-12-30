@@ -40,6 +40,22 @@ button:disabled {
   font-size: 0.8rem;
 }
 
+.extraction {
+  margin-top: var(--space-1);
+  max-width: 22rem;
+  font-size: 0.8rem;
+}
+
+.extraction summary {
+  color: var(--warn);
+  cursor: pointer;
+}
+
+.extraction p {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+}
+
 .reader-note {
   margin: 0 0 var(--space-6);
   font-size: 0.9rem;

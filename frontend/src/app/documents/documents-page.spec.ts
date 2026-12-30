@@ -19,6 +19,7 @@ const LASTENHEFT: DocumentSummary = {
   error_code: null,
   created_at: '2026-09-15T10:00:00',
   chunk_counts: { structural: 6, fixed_500: 5 },
+  extraction_check: null,
 };
 
 describe('DocumentsPage', () => {
@@ -69,6 +70,58 @@ describe('DocumentsPage', () => {
     expect(el.querySelector('.failure')?.textContent).toBe(
       'Das Lesen des Dokuments hat zu lange gedauert.',
     );
+  });
+
+  it('warns when the extraction lost or made up numbers', async () => {
+    const strategy = (missing: string[], added: string[]) => ({
+      missing_count: missing.length,
+      added_count: added.length,
+      missing,
+      added,
+    });
+    const flagged: DocumentSummary = {
+      ...LASTENHEFT,
+      filename: 'StVZO.pdf',
+      extraction_check: {
+        reference_numbers: 3346,
+        unchecked_pages: [],
+        incomplete: true,
+        strategies: {
+          fixed_500: strategy(['0,57'], []),
+          structural: strategy(['0,57', '0,59', '0,61', '0,66', '0,73', '0,77'], ['0,730,66']),
+        },
+      },
+    };
+    const el = await render((url) => http.expectOne(url).flush([flagged]));
+
+    const warning = el.querySelector('details.extraction');
+    expect(warning?.querySelector('summary')?.textContent).toBe('Extraktion unvollständig');
+    const lines = [...(warning?.querySelectorAll('p') ?? [])].map((p) =>
+      p.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(lines).toEqual([
+      '6 Zahlen aus dem PDF fehlen in den Chunks, 1 stehen nur in den Chunks (structural).',
+      'Fehlt: 0,57, 0,59, 0,61, 0,66, 0,73',
+      'Nur in Chunks: 0,730,66',
+    ]);
+  });
+
+  it('shows no warning for a complete or unchecked extraction', async () => {
+    const complete: DocumentSummary = {
+      ...LASTENHEFT,
+      filename: 'FZV.pdf',
+      extraction_check: {
+        reference_numbers: 331,
+        unchecked_pages: [],
+        incomplete: false,
+        strategies: {
+          structural: { missing_count: 0, added_count: 0, missing: [], added: [] },
+        },
+      },
+    };
+    const el = await render((url) => http.expectOne(url).flush([complete, LASTENHEFT]));
+
+    expect(el.querySelector('details.extraction')).toBeNull();
   });
 
   it('offers no upload to a reader', async () => {
