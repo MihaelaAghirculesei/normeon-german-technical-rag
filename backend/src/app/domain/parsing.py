@@ -23,3 +23,8 @@ class ParsedDocument:
     # layer -- scans. Their text may contain recognition errors, so chunks
     # from them are flagged all the way to the UI.
     ocr_pages: frozenset[int] = frozenset()
+    # The PDF text layer line by line, without the repeated headers and
+    # footers the parser drops on purpose and without OCR pages: what the
+    # blocks should contain, to check the extraction against. None for
+    # formats without a text layer (DOCX).
+    reference_text: str | None = None

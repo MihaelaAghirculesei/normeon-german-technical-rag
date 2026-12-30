@@ -10,6 +10,7 @@ from app.adapters.ocr.base import PageOcr
 from app.domain.parsing import Block, ParsedDocument
 
 BBox = tuple[float, float, float, float]
+Anchor = tuple[float, float]
 
 _NUMBERED_HEADING_RE = re.compile(r"^\d+(\.\d+)*\s")
 _PARAGRAPH_HEADING_RE = re.compile(r"^§\s*\d+[a-z]?")
@@ -30,6 +31,7 @@ def parse_pdf(
     instead, and listed in `ParsedDocument.ocr_pages`."""
     doc = pymupdf.open(path)  # type: ignore[no-untyped-call]
     ocr_pages: set[int] = set()
+    reference: list[tuple[BBox, str]] = []
     try:
         page_count = doc.page_count
         blocks: list[Block] = []
@@ -45,15 +47,35 @@ def parse_pdf(
                 if sum(len(b.text) for b in recognised) > sum(len(b.text) for b in page_blocks):
                     page_blocks = recognised
                     ocr_pages.add(page_num)
+            if page_num not in ocr_pages:
+                reference.extend(_reference_lines(layer))
             page_blocks.sort(key=lambda b: b.bbox[1])
             blocks.extend(page_blocks)
     finally:
         doc.close()  # type: ignore[no-untyped-call]
 
-    blocks = _filter_repeated_headers_footers(blocks, page_count)
+    repeated = _repeated_anchors(blocks, page_count)
+    blocks = [b for b in blocks if _anchor(b.bbox) not in repeated]
     blocks = _detect_titles(blocks)
     blocks = _assign_section_paths(blocks)
-    return ParsedDocument(blocks=blocks, ocr_pages=frozenset(ocr_pages))
+    reference_text = "\n".join(text for bbox, text in reference if _anchor(bbox) not in repeated)
+    return ParsedDocument(
+        blocks=blocks, ocr_pages=frozenset(ocr_pages), reference_text=reference_text
+    )
+
+
+def _reference_lines(page_dict: dict[str, Any]) -> list[tuple[BBox, str]]:
+    """Every text block of a page with one line of the text layer per line,
+    tables included: the text the extracted blocks should hold."""
+    result: list[tuple[BBox, str]] = []
+    for raw_block in page_dict["blocks"]:
+        if raw_block.get("type") != 0:
+            continue
+        lines = ["".join(s["text"] for s in line["spans"]) for line in raw_block.get("lines", [])]
+        text = "\n".join(line for line in lines if line.strip())
+        if text:
+            result.append((tuple(raw_block["bbox"]), text))
+    return result
 
 
 def _extract_text_blocks(
@@ -123,26 +145,26 @@ def _bbox_inside(outer: BBox, inner: BBox, tol: float = _BBOX_CONTAINMENT_TOLERA
     return ix0 >= ox0 - tol and iy0 >= oy0 - tol and ix1 <= ox1 + tol and iy1 <= oy1 + tol
 
 
-def _filter_repeated_headers_footers(blocks: list[Block], page_count: int) -> list[Block]:
+def _anchor(bbox: BBox) -> Anchor:
+    return (
+        round(bbox[0] / _BBOX_GROUPING_TOLERANCE),
+        round(bbox[1] / _BBOX_GROUPING_TOLERANCE),
+    )
+
+
+def _repeated_anchors(blocks: list[Block], page_count: int) -> set[Anchor]:
+    """Positions where a block recurs on most pages: running headers and
+    footers, page numbers included, which are dropped as boilerplate."""
     if page_count < _HEADER_FOOTER_MIN_PAGES:
-        return blocks
-
-    def anchor(b: Block) -> tuple[float, float]:
-        return (
-            round(b.bbox[0] / _BBOX_GROUPING_TOLERANCE),
-            round(b.bbox[1] / _BBOX_GROUPING_TOLERANCE),
-        )
-
-    pages_by_anchor: dict[tuple[float, float], set[int]] = {}
+        return set()
+    pages_by_anchor: dict[Anchor, set[int]] = {}
     for b in blocks:
-        pages_by_anchor.setdefault(anchor(b), set()).add(b.page)
-
-    repeated = {
+        pages_by_anchor.setdefault(_anchor(b.bbox), set()).add(b.page)
+    return {
         key
         for key, pages in pages_by_anchor.items()
         if len(pages) >= _HEADER_FOOTER_MIN_PAGES and len(pages) / page_count > _HEADER_FOOTER_RATIO
     }
-    return [b for b in blocks if anchor(b) not in repeated]
 
 
 def _detect_titles(blocks: list[Block]) -> list[Block]:

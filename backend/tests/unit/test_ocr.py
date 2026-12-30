@@ -63,6 +63,13 @@ def test_a_page_without_a_text_layer_is_read_by_ocr(tmp_path: Path) -> None:
     assert [b.text for b in parsed.blocks if b.page == 2] == [SCANNED_TEXT]
 
 
+def test_a_page_read_by_ocr_is_left_out_of_the_reference_text(tmp_path: Path) -> None:
+    parsed = parse_pdf(_pdf_with_a_scanned_page(tmp_path), ocr=FakeOcr())
+
+    # The scan has no text layer to compare the recognised text with.
+    assert parsed.reference_text == "Diese Seite hat eine echte Textebene mit genug Zeichen."
+
+
 def test_without_ocr_a_scanned_page_yields_no_text(tmp_path: Path) -> None:
     parsed = parse_pdf(_pdf_with_a_scanned_page(tmp_path))
 
